@@ -15,10 +15,12 @@ import type { BudgetModel, BudgetPeriod } from '../../database/budget-model';
 import type { CategoryModel } from '../../database/category-model';
 import { createBudget, updateBudget } from '../../database/actions/budgets';
 import { useDefaultCurrency } from '../../hooks/useDefaultCurrency';
+import { useRevenueCat } from '../../hooks/useRevenueCat';
 import useToast from '../../hooks/useToast';
 import '../../lib/date';
 import { formatBudgetPeriod } from '../../lib/budgetUtils';
 import { formatCurrency } from '../../lib/format';
+import { canEnableBudgetRollover } from '../../lib/proGating';
 import { BudgetProgress } from '../BudgetProgress';
 import { LinkButton } from '../button/LinkButton';
 import { CreateExpenseItem } from '../CreateExpenseItem';
@@ -69,6 +71,7 @@ export const BudgetFormSheet = ({
   const database = useDatabase();
   const router = useRouter();
   const { currency } = useDefaultCurrency();
+  const { hasPro } = useRevenueCat();
   const toast = useToast();
   const { bottom } = useSafeAreaInsets();
   const periodPickerRef = useRef<BottomSheetModal>(null);
@@ -402,13 +405,31 @@ export const BudgetFormSheet = ({
 
               <View marginTop="$4">
                 <CheckboxWithLabel
-                  label="Rollover unused budget"
+                  label={
+                    hasPro || budget?.rollover
+                      ? 'Rollover unused budget'
+                      : 'Rollover unused budget (Pro)'
+                  }
                   name="rollover"
                   checked={rollover}
                   onCheckedChange={(checked) => {
-                    if (typeof checked === 'boolean') {
-                      setRollover(checked);
+                    if (typeof checked !== 'boolean') {
+                      return;
                     }
+                    if (
+                      checked &&
+                      !canEnableBudgetRollover({
+                        hasPro,
+                        alreadyEnabled: Boolean(budget?.rollover),
+                      })
+                    ) {
+                      router.push({
+                        pathname: '/paywall',
+                        params: { source: 'budget_rollover' },
+                      });
+                      return;
+                    }
+                    setRollover(checked);
                   }}
                   disabled={isSaving}
                 />

@@ -1,4 +1,6 @@
 import { useActionSheet } from '@expo/react-native-action-sheet';
+import { Q } from '@nozbe/watermelondb';
+import { useDatabase } from '@nozbe/watermelondb/hooks';
 import {
   ArrowLeft,
   Calendar,
@@ -14,8 +16,14 @@ import {
   useNavigation,
   useRouter,
 } from 'expo-router';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View as RNView } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View as RNView,
+} from 'react-native';
 import type { ParamListBase } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FullWindowOverlay } from 'react-native-screens';
@@ -51,6 +59,13 @@ import { useTripsEnabled } from '../hooks/useTripsEnabled';
 import useToast from '../hooks/useToast';
 import { useTransactionFormSheets } from '../hooks/useTransactionFormSheets';
 import { registerCategorySelectionHandler } from '../lib/categorySelectionBridge';
+import {
+  buildMerchantHistory,
+  filterMerchantSuggestions,
+  type MerchantHistoryEntry,
+} from '../lib/merchantSuggestions';
+import { notifyCrossedBudgetThresholds } from '../lib/notifications';
+import { maybeRequestStoreReview } from '../lib/reviewPrompt';
 
 const IOSModalOverlayContainer = ({ children }: { children?: ReactNode }) => (
   <FullWindowOverlay>
@@ -100,6 +115,7 @@ function CreateTransaction() {
   } = useTransactionFormSheets();
   const params = useLocalSearchParams();
   const router = useRouter();
+  const database = useDatabase();
   const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
   const amountInputRef = useRef<InputRef | null>(null);
   const categorySelectionIdRef = useRef(
@@ -133,6 +149,68 @@ function CreateTransaction() {
   );
   const [isSaving, setIsSaving] = useState(false);
   const [amountValidationError, setAmountValidationError] = useState<string | null>(null);
+  const [isMerchantFocused, setIsMerchantFocused] = useState(false);
+  const [merchantHistory, setMerchantHistory] = useState<MerchantHistoryEntry[]>([]);
+  const [categoriesById, setCategoriesById] = useState<Map<string, CategoryModel>>(
+    () => new Map()
+  );
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadMerchantSuggestions = async () => {
+      try {
+        const [recentTransactions, allCategories] = await Promise.all([
+          database
+            .get<TransactionModel>('transactions')
+            .query(Q.sortBy('date', Q.desc), Q.take(250))
+            .fetch(),
+          database.get<CategoryModel>('categories').query().fetch(),
+        ]);
+
+        if (!isMounted) {
+          return;
+        }
+
+        setMerchantHistory(buildMerchantHistory(recentTransactions));
+        setCategoriesById(
+          new Map(allCategories.map((category) => [category.id, category]))
+        );
+      } catch {
+        // Non-fatal: manual merchant typing still works without history.
+      }
+    };
+
+    void loadMerchantSuggestions();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [database]);
+
+  const merchantSuggestions = useMemo(
+    () =>
+      filterMerchantSuggestions({
+        query: merchantName,
+        history: merchantHistory,
+        limit: 5,
+      }),
+    [merchantHistory, merchantName]
+  );
+
+  const handleSelectMerchantSuggestion = useCallback(
+    (entry: MerchantHistoryEntry) => {
+      setMerchantName(entry.merchant);
+      if (!selectedCategory && entry.categoryId) {
+        const suggestedCategory = categoriesById.get(entry.categoryId);
+        if (suggestedCategory) {
+          setSelectedCategory(suggestedCategory);
+        }
+      }
+      setIsMerchantFocused(false);
+    },
+    [categoriesById, selectedCategory]
+  );
 
   useEffect(
     () =>
@@ -243,6 +321,13 @@ function CreateTransaction() {
           preset: 'custom',
           haptic: 'warning',
         });
+      }
+
+      if (!transaction) {
+        if (savedTransaction.amountInBaseCurrency < 0) {
+          void notifyCrossedBudgetThresholds(database, defaultCurrency);
+        }
+        void maybeRequestStoreReview(database);
       }
 
       setIsSaving(false);
@@ -412,8 +497,58 @@ function CreateTransaction() {
               fontSize="$2"
               value={merchantName}
               onChangeText={setMerchantName}
+              onFocus={() => setIsMerchantFocused(true)}
+              onBlur={() => setIsMerchantFocused(false)}
             />
           </CreateExpenseItem>
+          {isMerchantFocused && merchantSuggestions.length > 0 && (
+            <View
+              backgroundColor="$gray2"
+              paddingVertical="$2"
+              paddingHorizontal="$3"
+              borderTopWidth={1}
+              borderColor="$borderColor"
+            >
+              <ScrollView
+                horizontal
+                keyboardShouldPersistTaps="always"
+                showsHorizontalScrollIndicator={false}
+              >
+                <View flexDirection="row" gap="$2">
+                  {merchantSuggestions.map((entry) => {
+                    const suggestedCategory = entry.categoryId
+                      ? categoriesById.get(entry.categoryId)
+                      : undefined;
+                    return (
+                      <Pressable
+                        key={entry.merchant}
+                        onPress={() => handleSelectMerchantSuggestion(entry)}
+                      >
+                        <View
+                          flexDirection="row"
+                          alignItems="center"
+                          gap="$1.5"
+                          backgroundColor="$gray4"
+                          borderWidth={1}
+                          borderColor="$gray6"
+                          borderRadius="$5"
+                          paddingHorizontal="$3"
+                          paddingVertical="$1.5"
+                        >
+                          {suggestedCategory && (
+                            <Text fontSize="$2">{suggestedCategory.icon}</Text>
+                          )}
+                          <Text fontSize="$2" color="white" fontWeight="600">
+                            {entry.merchant}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+            </View>
+          )}
           <CreateExpenseItem IconComponent={LayoutGrid} label="Category">
             <LinkButton
               color="white"

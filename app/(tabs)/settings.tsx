@@ -1,12 +1,18 @@
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import {
+  Bell,
+  Crown,
   DollarSign,
   FolderInput,
   FolderOutput,
+  HardDrive,
   PiggyBank,
   Plane,
+  RefreshCcw,
   RefreshCw,
+  ShieldCheck,
   Smartphone,
+  Star,
   Tags,
   TrendingUp,
   Wallet,
@@ -14,28 +20,34 @@ import {
 import { useRouter } from 'expo-router';
 import * as React from 'react';
 import { useState } from 'react';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView, Text, View, YGroup } from 'tamagui';
 import { CurrencySelect } from '../../components/CurrencySelect';
 import { Switch } from '../../components/Switch';
 import { SettingsItem } from '../../components/settings/SettingsItem';
 import { ExportDataSheet } from '../../components/sheet/ExportDataSheet';
+import { FullBackupSheet } from '../../components/sheet/FullBackupSheet';
 import { ImportCSVSheet } from '../../components/sheet/ImportCSVSheet';
-import { ShortcutsSetupSheet } from '../../components/sheet/ShortcutsSetupSheet';
 import { ManageRecurringTransactionsSheet } from '../../components/sheet/ManageRecurringTransactionsSheet';
+import { NotificationsSettingsSheet } from '../../components/sheet/NotificationsSettingsSheet';
 import { SavingsRateTargetSheet } from '../../components/sheet/SavingsRateTargetSheet';
+import { ShortcutsSetupSheet } from '../../components/sheet/ShortcutsSetupSheet';
 import {
   TransactionPreviewSheet,
   type TransactionPreviewSheetRef,
 } from '../../components/sheet/TransactionPreviewSheet';
-import { useBudgetingEnabled } from '../../hooks/useBudgetingEnabled';
-import { useTripsEnabled } from '../../hooks/useTripsEnabled';
 import { useAdvancedAnalyticsEnabled } from '../../hooks/useAdvancedAnalyticsEnabled';
+import { useBudgetingEnabled } from '../../hooks/useBudgetingEnabled';
 import { useDefaultCurrency } from '../../hooks/useDefaultCurrency';
+import { useRevenueCat } from '../../hooks/useRevenueCat';
 import { useSavingsRateEnabled } from '../../hooks/useSavingsRateEnabled';
 import { useSavingsRateTarget } from '../../hooks/useSavingsRateTarget';
+import useToast from '../../hooks/useToast';
 import type { ExportDateRange } from '../../hooks/useTransactionExport';
+import { useTripsEnabled } from '../../hooks/useTripsEnabled';
+import { formatPurchasesError, hasActiveProEntitlement } from '../../lib/revenuecat';
+import { openStoreReview } from '../../lib/reviewPrompt';
 
 export default function SettingsScreen() {
   const { top } = useSafeAreaInsets();
@@ -46,6 +58,8 @@ export default function SettingsScreen() {
     null
   );
   const importCsvSheetRef = React.useRef<BottomSheetModal | null>(null);
+  const fullBackupSheetRef = React.useRef<BottomSheetModal | null>(null);
+  const notificationsSheetRef = React.useRef<BottomSheetModal | null>(null);
   const shortcutsSetupSheetRef = React.useRef<BottomSheetModal | null>(null);
   const savingsRateTargetSheetRef = React.useRef<BottomSheetModal | null>(null);
   const { setDefaultCurrency, defaultCurrency, currency, isUpdatingCurrency } =
@@ -56,9 +70,59 @@ export default function SettingsScreen() {
     useAdvancedAnalyticsEnabled();
   const { savingsRateEnabled } = useSavingsRateEnabled();
   const { savingsRateTarget } = useSavingsRateTarget();
+  const {
+    hasPro,
+    isLoading: isRevenueCatLoading,
+    isPurchasing: isSubscriptionBusy,
+    isRestoring,
+    restorePurchases,
+    openCustomerCenter,
+  } = useRevenueCat();
+  const toast = useToast();
   const [isTogglingFeature, setIsTogglingFeature] = useState(false);
 
   const router = useRouter();
+
+  const handleOpenPaywall = () => {
+    router.push({ pathname: '/paywall', params: { source: 'settings' } });
+  };
+
+  const handleRestorePurchases = async () => {
+    if (isRestoring || isSubscriptionBusy) {
+      return;
+    }
+
+    try {
+      const restoredInfo = await restorePurchases();
+      if (hasActiveProEntitlement(restoredInfo)) {
+        toast.show({
+          title: 'Purchases Restored',
+          message: 'Stroberi Pro is active on this device.',
+          preset: 'done',
+          haptic: 'success',
+        });
+      } else {
+        Alert.alert(
+          'No Purchases Found',
+          'No active Stroberi Pro purchase was found for this store account.'
+        );
+      }
+    } catch (err) {
+      Alert.alert('Restore Failed', formatPurchasesError(err));
+    }
+  };
+
+  const handleManageSubscription = async () => {
+    if (isSubscriptionBusy) {
+      return;
+    }
+
+    try {
+      await openCustomerCenter();
+    } catch (err) {
+      Alert.alert('Manage Subscription', formatPurchasesError(err));
+    }
+  };
 
   const handleBudgetingToggle = async () => {
     if (isTogglingFeature) return;
@@ -112,6 +176,35 @@ export default function SettingsScreen() {
         </Text>
 
         <Text fontSize={'$7'} marginBottom={'$2'}>
+          Stroberi Pro
+        </Text>
+        <YGroup marginBottom={'$4'}>
+          <SettingsItem
+            label={hasPro ? 'Stroberi Pro' : 'Upgrade to Stroberi Pro'}
+            IconComponent={hasPro ? ShieldCheck : Crown}
+            rightLabel={hasPro ? 'Active' : 'Free'}
+            isLoading={isRevenueCatLoading}
+            onPress={hasPro ? handleManageSubscription : handleOpenPaywall}
+          />
+          {hasPro && (
+            <SettingsItem
+              label={'Manage Subscription'}
+              IconComponent={Crown}
+              rightLabel={''}
+              isLoading={isSubscriptionBusy}
+              onPress={handleManageSubscription}
+            />
+          )}
+          <SettingsItem
+            label={'Restore Purchases'}
+            IconComponent={RefreshCcw}
+            rightLabel={''}
+            isLoading={isRestoring}
+            onPress={handleRestorePurchases}
+          />
+        </YGroup>
+
+        <Text fontSize={'$7'} marginBottom={'$2'}>
           General
         </Text>
         <YGroup>
@@ -148,6 +241,14 @@ export default function SettingsScreen() {
               savingsRateTargetSheetRef.current?.present();
             }}
           />
+          <SettingsItem
+            label={'Notifications'}
+            IconComponent={Bell}
+            rightLabel={''}
+            onPress={() => {
+              notificationsSheetRef.current?.present();
+            }}
+          />
         </YGroup>
 
         <View
@@ -160,7 +261,7 @@ export default function SettingsScreen() {
           borderColor="$gray4"
         >
           <Text fontSize="$5" fontWeight="600" marginBottom="$2" color="$gray11">
-            Features
+            Tabs & Features
           </Text>
           <YGroup>
             <YGroup.Item>
@@ -306,6 +407,14 @@ export default function SettingsScreen() {
         </Text>
         <YGroup>
           <SettingsItem
+            label={'Full Backup & Restore'}
+            IconComponent={HardDrive}
+            rightLabel={hasPro ? '' : 'Pro'}
+            onPress={() => {
+              fullBackupSheetRef.current?.present();
+            }}
+          />
+          <SettingsItem
             label={'CSV Export'}
             IconComponent={FolderOutput}
             rightLabel={''}
@@ -323,9 +432,17 @@ export default function SettingsScreen() {
           />
         </YGroup>
         <Text fontSize={'$7'} marginTop="$4" marginBottom={'$2'}>
-          Legal
+          Support & Legal
         </Text>
         <YGroup>
+          <SettingsItem
+            label="Rate Stroberi"
+            IconComponent={Star}
+            rightLabel=""
+            onPress={() => {
+              void openStoreReview();
+            }}
+          />
           <SettingsItem
             label="Privacy Policy"
             onPress={() => {
@@ -371,6 +488,8 @@ export default function SettingsScreen() {
         onBack={handleBackToExport}
       />
       <ImportCSVSheet sheetRef={importCsvSheetRef} />
+      <FullBackupSheet sheetRef={fullBackupSheetRef} />
+      <NotificationsSettingsSheet sheetRef={notificationsSheetRef} />
       {Platform.OS === 'ios' && <ShortcutsSetupSheet sheetRef={shortcutsSetupSheetRef} />}
     </>
   );

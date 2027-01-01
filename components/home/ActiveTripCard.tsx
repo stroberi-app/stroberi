@@ -112,7 +112,8 @@ const ActiveTripCard = ({ activeTrips }: ActiveTripCardProps) => {
               {formatCurrency(spending?.totalSpent ?? 0, currency)}
             </Text>
             <Text fontSize="$1" color="$gray10">
-              {spending?.transactionCount ?? 0} expenses
+              {spending?.transactionCount ?? 0}{' '}
+              {(spending?.transactionCount ?? 0) === 1 ? 'expense' : 'expenses'}
             </Text>
           </View>
         </View>

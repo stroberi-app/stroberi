@@ -6,7 +6,7 @@ import Foundation
 struct LogTransactionIntent: AppIntent {
     static var title: LocalizedStringResource = "Log Transaction"
     static var description = IntentDescription(
-        "Log a transaction in Stroberi"
+        "Log a transaction in Stroberi with automatic merchant categorization and active trip linking"
     )
     static var openAppWhenRun: Bool = false
 
@@ -22,6 +22,7 @@ struct LogTransactionIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         let baseCurrency = IntentDatabaseHelper.readBaseCurrency()
+        let cleanedMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard let parsed = IntentDatabaseHelper.parseAmountText(amount) else {
             throw LogTransactionError.invalidAmount
@@ -53,22 +54,32 @@ struct LogTransactionIntent: AppIntent {
 
         let now = Date().timeIntervalSince1970 * 1000 // ms timestamp
         let transactionId = UUID().uuidString.lowercased()
+        let matchedCategory = IntentDatabaseHelper.findCategoryForMerchant(cleanedMerchant)
+        let activeTrip = IntentDatabaseHelper.findMostRecentActiveTrip(at: now)
 
         let success = IntentDatabaseHelper.insertTransaction(
             id: transactionId,
-            merchant: merchant,
+            merchant: cleanedMerchant,
             amount: expenseAmount,
             date: now,
             currencyCode: transactionCurrency,
             baseCurrencyCode: baseCurrency,
             amountInBaseCurrency: amountInBaseCurrency,
             exchangeRate: exchangeRate,
-            conversionStatus: conversionStatus
+            conversionStatus: conversionStatus,
+            categoryId: matchedCategory?.id,
+            tripId: activeTrip?.id
         )
 
         if success {
-            let formatted = String(format: "%.2f", abs(parsed.amount))
-            return .result(value: "Logged \(transactionCurrency) \(formatted) at \(merchant)")
+            let summary = IntentDatabaseHelper.formatLogSummary(
+                currencyCode: transactionCurrency,
+                amount: parsed.amount,
+                merchant: cleanedMerchant,
+                category: matchedCategory,
+                trip: activeTrip
+            )
+            return .result(value: summary)
         } else {
             throw LogTransactionError.databaseWriteFailed
         }
