@@ -13,7 +13,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.stroberi",
-      "buildNumber": "58",
+      "buildNumber": "60",
       "appStoreUrl": "https://apps.apple.com/app/stroberi/id6740559308",
       "config": {
         "usesNonExemptEncryption": false
@@ -82,7 +82,8 @@
       ],
       "expo-sqlite",
       "./plugins/withAppIntents",
-      "./plugins/withPodfileFixes"
+      "./plugins/withPodfileFixes",
+      "./plugins/withSceneLifecycle"
     ],
     "experiments": {
       "typedRoutes": true

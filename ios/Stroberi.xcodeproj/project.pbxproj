@@ -63,6 +63,7 @@
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
 				1DEADE3AA4FB49EAAEB96238 /* Intents */,
 				89AC8002A47C5A55346695BA /* PrivacyInfo.xcprivacy */,
+				8F00D97995224A6DBED79BC6 /* Intents */,
 			);
 			name = Stroberi;
 			sourceTree = "<group>";
@@ -151,6 +152,14 @@
 			);
 			name = Pods;
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		8F00D97995224A6DBED79BC6 /* Intents */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Intents;
+			path = Stroberi/Intents;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -405,7 +414,7 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.stroberi;
-				PRODUCT_NAME = Stroberi;
+				PRODUCT_NAME = "Stroberi";
 				SWIFT_OBJC_BRIDGING_HEADER = "Stroberi/Stroberi-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -436,7 +445,7 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = com.stroberi;
-				PRODUCT_NAME = Stroberi;
+				PRODUCT_NAME = "Stroberi";
 				SWIFT_OBJC_BRIDGING_HEADER = "Stroberi/Stroberi-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

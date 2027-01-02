@@ -26,18 +26,15 @@ export type ResolvedProPlan = {
   pkg: PurchasesPackage | null;
 };
 
-type RevenueCatEnv = Record<string, string | undefined>;
-
-export const getRevenueCatApiKey = (
-  platform: string,
-  env: RevenueCatEnv = process.env
-): string | null => {
+export const getRevenueCatApiKey = (platform: string): string | null => {
+  // Expo inlines public variables only from direct process.env accesses.
   const raw =
     platform === 'ios'
-      ? (env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY ?? env.EXPO_PUBLIC_REVENUECAT_API_KEY)
+      ? (process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY ??
+        process.env.EXPO_PUBLIC_REVENUECAT_API_KEY)
       : platform === 'android'
-        ? (env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY ??
-          env.EXPO_PUBLIC_REVENUECAT_API_KEY)
+        ? (process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY ??
+          process.env.EXPO_PUBLIC_REVENUECAT_API_KEY)
         : null;
 
   const trimmed = raw?.trim();

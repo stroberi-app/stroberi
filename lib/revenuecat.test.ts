@@ -1,10 +1,11 @@
+import { runInNewContext } from 'node:vm';
+import { transformFileSync } from '@babel/core';
 import type { PurchasesOffering, PurchasesPackage } from 'react-native-purchases';
 import {
   computeAnnualSavingsPercent,
   findOfferingById,
   formatIntroTrialLabel,
   formatPurchasesError,
-  getRevenueCatApiKey,
   hasActiveProEntitlement,
   isPurchaseCancelledError,
   REVENUECAT_ENTITLEMENT_ID,
@@ -47,22 +48,58 @@ const makePackage = ({
   }) as unknown as PurchasesPackage;
 
 describe('revenuecat helpers', () => {
-  describe('getRevenueCatApiKey', () => {
-    it('picks platform-specific keys and trims whitespace', () => {
-      const env = {
-        EXPO_PUBLIC_REVENUECAT_IOS_API_KEY: '  appl_123  ',
-        EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: 'goog_456',
-      };
-      expect(getRevenueCatApiKey('ios', env)).toBe('appl_123');
-      expect(getRevenueCatApiKey('android', env)).toBe('goog_456');
-      expect(getRevenueCatApiKey('web', env)).toBeNull();
+  describe('getRevenueCatApiKey in a release bundle', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
     });
 
-    it('falls back to shared key or returns null when unconfigured', () => {
-      expect(
-        getRevenueCatApiKey('ios', { EXPO_PUBLIC_REVENUECAT_API_KEY: 'shared_key' })
-      ).toBe('shared_key');
-      expect(getRevenueCatApiKey('ios', {})).toBeNull();
+    const getBundledKey = (platform: 'ios' | 'android' | 'web') => {
+      const caller = {
+        name: 'metro',
+        bundler: 'metro',
+        platform,
+        isDev: false,
+        isServer: false,
+        supportsStaticESM: false,
+      };
+      const result = transformFileSync(require.resolve('./revenuecat'), {
+        babelrc: false,
+        configFile: false,
+        envName: 'production',
+        presets: [require.resolve('babel-preset-expo')],
+        caller,
+      });
+      const exports: { getRevenueCatApiKey?: (platform: string) => string | null } =
+        {};
+      if (!result?.code) throw new Error('Expo did not transform the billing module');
+      runInNewContext(result.code, { exports, process: { env: {} } });
+      return exports.getRevenueCatApiKey?.(platform);
+    };
+
+    it('uses the bundled platform key when the runtime environment is empty', () => {
+      jest.replaceProperty(process, 'env', {
+        NODE_ENV: 'test',
+        EXPO_PUBLIC_REVENUECAT_IOS_API_KEY: '  appl_123  ',
+        EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: 'goog_456',
+        EXPO_PUBLIC_REVENUECAT_API_KEY: 'shared_key',
+      });
+      expect(getBundledKey('ios')).toBe('appl_123');
+      expect(getBundledKey('android')).toBe('goog_456');
+      expect(getBundledKey('web')).toBeNull();
+    });
+
+    it('uses the bundled shared key when the platform key is missing', () => {
+      jest.replaceProperty(process, 'env', {
+        NODE_ENV: 'test',
+        EXPO_PUBLIC_REVENUECAT_API_KEY: 'shared_key',
+      });
+      expect(getBundledKey('ios')).toBe('shared_key');
+      expect(getBundledKey('android')).toBe('shared_key');
+    });
+
+    it('returns null when no key was bundled', () => {
+      jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
+      expect(getBundledKey('ios')).toBeNull();
     });
   });
 
