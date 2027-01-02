@@ -8,4 +8,11 @@ export const STORAGE_KEYS = {
   DEFAULT_CURRENCY: 'defaultCurrency',
   CURRENCY_CONVERSION_CACHE_PREFIX: 'currency_conversion_cache_',
   CURRENCY_CONVERSION_CACHE_TIMESTAMP_PREFIX: 'currency_conversion_cache_timestamp_',
+  ONBOARDING_COMPLETED: 'onboarding_completed',
+  FIRST_LAUNCH_AT: 'first_launch_at',
+  REVIEW_PROMPT_STATE: 'review_prompt_state',
+  NOTIFICATIONS_BUDGET_ALERTS_ENABLED: 'notifications_budget_alerts_enabled',
+  NOTIFICATIONS_WEEKLY_RECAP_ENABLED: 'notifications_weekly_recap_enabled',
+  NOTIFICATIONS_DAILY_REMINDER_ENABLED: 'notifications_daily_reminder_enabled',
+  NOTIFICATIONS_SENT_BUDGET_KEYS: 'notifications_sent_budget_keys',
 } as const;

@@ -1,6 +1,7 @@
 import { booleanSetting, useStoredSetting } from './useStoredSetting';
 
-// Pro features are opt-in: a flag that was never stored is off.
-const featureFlag = booleanSetting(false);
+const defaultOffFeatureFlag = booleanSetting(false);
+const defaultOnFeatureFlag = booleanSetting(true);
 
-export const useFeatureFlag = (key: string) => useStoredSetting(key, featureFlag);
+export const useFeatureFlag = (key: string, defaultValue = false) =>
+  useStoredSetting(key, defaultValue ? defaultOnFeatureFlag : defaultOffFeatureFlag);

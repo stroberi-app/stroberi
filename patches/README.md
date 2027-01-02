@@ -19,3 +19,7 @@ to a fixed release line.
   malformed input (GHSA-vcc3-ghjq-m6fr) from `decode-uri-component@0.5.0`.
   `query-string@7` (used by `expo-router` and React Navigation) `require()`s
   this package, and 0.5.0 is ESM-only.
+- `react-native-ios-context-menu+3.2.1.patch` — Raises the `UIAction.subtitle`
+  availability guard in `RNIMenuActionItem.swift` from iOS 15.0 to iOS 16.0 so
+  the pod compiles cleanly under Xcode 27 / Swift 6.4 while keeping Stroberi's
+  iOS 15.1 deployment target.

@@ -102,7 +102,8 @@ export const ShortcutsSetupSheet = ({ sheetRef }: ShortcutsSetupSheetProps) => {
         </Text>
         <Text fontSize="$4" color="$gray9" marginBottom="$5">
           Automatically log transactions after every Apple Pay purchase using iOS
-          Shortcuts.
+          Shortcuts. Repeat merchants auto-categorize from your history, and active trips
+          are linked automatically — 100% on-device.
         </Text>
 
         {!supportsShortcuts && isIOS && (

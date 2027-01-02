@@ -21,12 +21,15 @@ import { SpendingHotspotsCard } from '../../components/analytics/SpendingHotspot
 import { UpcomingBillsCard } from '../../components/analytics/UpcomingBillsCard';
 import { WeeklyRecapCard } from '../../components/analytics/WeeklyRecapCard';
 import { INSIGHTS_CARD_GAP } from '../../components/analytics/emptyStates';
+import { ProUpgradeBanner } from '../../components/pro/ProUpgradeBanner';
 import type { TransactionModel } from '../../database/transaction-model';
 import { useAnalyticsOverview } from '../../hooks/useAnalyticsOverview';
-import { useSavingsRateEnabled } from '../../hooks/useSavingsRateEnabled';
 import { useDefaultCurrency } from '../../hooks/useDefaultCurrency';
+import { useRevenueCat } from '../../hooks/useRevenueCat';
+import { useSavingsRateEnabled } from '../../hooks/useSavingsRateEnabled';
 import type { DateFilter } from '../../lib/analyticsOverview';
 import { DATE_FILTER_OPTIONS } from '../../lib/analyticsOverview';
+import { buildAnalyticsTeaserDescription } from '../../lib/proGating';
 
 type AnalyticsContentProps = {
   transactions: TransactionModel[];
@@ -66,6 +69,7 @@ const AnalyticsContent = withObservables<
   const { top } = useSafeAreaInsets();
   const { defaultCurrency } = useDefaultCurrency();
   const { savingsRateEnabled } = useSavingsRateEnabled();
+  const { hasPro } = useRevenueCat();
   const [dateFilter, setDateFilter] = useState<DateFilter>('thisMonth');
   const {
     actionPlan,
@@ -173,37 +177,62 @@ const AnalyticsContent = withObservables<
               currency={currency}
             />
 
-            <InsightInbox insights={insightsOverview.insights} />
+            {hasPro ? (
+              <>
+                <InsightInbox insights={insightsOverview.insights} />
 
-            <WeeklyRecapCard recap={insightsOverview.weeklyRecap} currency={currency} />
+                <WeeklyRecapCard
+                  recap={insightsOverview.weeklyRecap}
+                  currency={currency}
+                />
 
-            {savingsRateEnabled ? (
-              <SavingsRateCard analysis={savingsTrend} currency={currency} />
-            ) : null}
+                {savingsRateEnabled ? (
+                  <SavingsRateCard analysis={savingsTrend} currency={currency} />
+                ) : null}
+              </>
+            ) : (
+              <ProUpgradeBanner
+                source="analytics"
+                title="Deep local insights ready"
+                description={buildAnalyticsTeaserDescription({
+                  healthGrade: healthScore.grade,
+                  insightCount: insightsOverview.insights.length,
+                  hotspotCount: categoryHotspots.length,
+                })}
+                ctaLabel="Unlock Full Analytics"
+              />
+            )}
           </View>
 
-          <MoneyPulseCard
-            pulseState={pulseState}
-            healthScore={healthScore}
-            periodTotals={periodTotals}
-            previousPeriodTotals={previousPeriodTotals}
-            previousRange={previousRange}
-            expenseChangePercent={expenseChangePercent}
-            forecast={forecast}
-            forecastState={forecastState}
-            monthBudgetLimit={monthBudgetLimit}
-            currency={currency}
-          />
+          {hasPro && (
+            <>
+              <MoneyPulseCard
+                pulseState={pulseState}
+                healthScore={healthScore}
+                periodTotals={periodTotals}
+                previousPeriodTotals={previousPeriodTotals}
+                previousRange={previousRange}
+                expenseChangePercent={expenseChangePercent}
+                forecast={forecast}
+                forecastState={forecastState}
+                monthBudgetLimit={monthBudgetLimit}
+                currency={currency}
+              />
 
-          <PriorityActionPlanCard actionPlan={actionPlan} />
+              <PriorityActionPlanCard actionPlan={actionPlan} />
 
-          <SpendingHotspotsCard
-            categoryHotspots={categoryHotspots}
-            potentialMonthlySavings={potentialMonthlySavings}
-            currency={currency}
-          />
+              <SpendingHotspotsCard
+                categoryHotspots={categoryHotspots}
+                potentialMonthlySavings={potentialMonthlySavings}
+                currency={currency}
+              />
 
-          <UpcomingBillsCard upcomingRecurring={upcomingRecurring} currency={currency} />
+              <UpcomingBillsCard
+                upcomingRecurring={upcomingRecurring}
+                currency={currency}
+              />
+            </>
+          )}
         </>
       )}
 
